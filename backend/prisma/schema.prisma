@@ -1,0 +1,160 @@
+// KS-JARVIS database schema
+// MVP scope: Users, Organizations, Agents, Agent_Prompts, Memory, Tasks, Reports, Decisions
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AgentStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum MemoryType {
+  COMPANY_INFO
+  GOAL
+  DECISION
+  AGENT_HISTORY
+  TASK_RESULT
+  GENERAL
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  users    User[]
+  agents   Agent[]
+  memories Memory[]
+  tasks    Task[]
+  reports  Report[]
+  decisions Decision[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  passwordHash   String
+  name           String
+  organizationId String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  tasksCreated Task[]
+
+  @@map("users")
+}
+
+model Agent {
+  id             String      @id @default(uuid())
+  name           String // e.g. "CEO-001"
+  department     String // e.g. "Executive"
+  role           String // e.g. "Chief Executive Officer AI"
+  status         AgentStatus @default(ACTIVE)
+  systemPrompt   String
+  tools          String[]    @default([])
+  memoryAccess   Boolean     @default(true)
+  organizationId String
+  createdAt      DateTime    @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  prompts      AgentPrompt[]
+  memories     Memory[]
+  tasks        Task[]
+  reports      Report[]
+  decisions    Decision[]
+
+  @@unique([organizationId, name])
+  @@map("agents")
+}
+
+model AgentPrompt {
+  id        String   @id @default(uuid())
+  agentId   String
+  content   String
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("agent_prompts")
+}
+
+model Memory {
+  id             String     @id @default(uuid())
+  organizationId String
+  agentId        String?
+  type           MemoryType @default(GENERAL)
+  content        String
+  metadata       Json?
+  createdAt      DateTime   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  agent        Agent?       @relation(fields: [agentId], references: [id])
+
+  @@map("memory")
+}
+
+model Task {
+  id             String     @id @default(uuid())
+  organizationId String
+  agentId        String?
+  createdById    String?
+  title          String
+  description    String
+  status         TaskStatus @default(PENDING)
+  result         String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  agent        Agent?       @relation(fields: [agentId], references: [id])
+  createdBy    User?        @relation(fields: [createdById], references: [id])
+
+  @@map("tasks")
+}
+
+model Report {
+  id             String   @id @default(uuid())
+  organizationId String
+  agentId        String?
+  title          String
+  summary        String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  agent        Agent?       @relation(fields: [agentId], references: [id])
+
+  @@map("reports")
+}
+
+model Decision {
+  id             String   @id @default(uuid())
+  organizationId String
+  agentId        String?
+  title          String
+  reasoning      String
+  outcome        String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  agent        Agent?       @relation(fields: [agentId], references: [id])
+
+  @@map("decisions")
+}

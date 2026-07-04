@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  @apply bg-surface text-zinc-900 dark:bg-surface-dark dark:text-zinc-100;
+}
+
+* {
+  @apply border-border dark:border-border-dark;
+}
